@@ -6,6 +6,26 @@ All notable changes to `spintax/core` are documented here. This project adheres 
 Versions are published to Packagist from git tags — `composer.json` deliberately carries
 no `version` field, so a release is cut by tagging (`v0.2.0`), not by editing the manifest.
 
+## 0.14.2 — 2026-12-08
+
+**A large verbatim span no longer leaves every span in the document encoded.** No change to
+`@spintax/core` or `spintax-core`, which decode any length (checked at 2,000,000 and 500,000
+characters).
+
+### Fixed
+
+`Parser::decode_verbatim()` matched a token with a repeated group, `(?:[…]{2})*`, and PCRE spends
+stack on every repetition of a group. From about 24,500 characters of span content with the JIT
+on (the default), and at larger sizes without it (500,000 failed), the match failed, `preg_replace_callback()` returned
+null and the decoder handed the text back unchanged — so every span in the document, small ones
+included, came out as U+F0000–U+F1FFF characters, eight bytes for each character of content. The
+expansion budget, which charges a value by its decoded length, charged the encoded one instead.
+The token is now one possessive class, `[\x{F1000}-\x{F1FFF}]*+`, which runs in constant stack,
+and the callback checks that the digits pair up — a token with an odd count stays as it is, as
+before. Checked through `Pipeline::render()` at 30,000 and 500,000 characters, with and without
+the post-process, JIT on and off, on PCRE2 10.40 and 10.46. Found by the review of the WordPress
+plugin's 3.3.0 release.
+
 ## 0.14.1 — 2026-12-08
 
 **The capital after a block tag no longer depends on which PCRE2 PHP links.** No change to

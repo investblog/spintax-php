@@ -78,6 +78,20 @@ final class PipelineTest extends TestCase {
 		$this->assertSame( 'xy', $this->pipeline( array() )->render( '%v%', array( 'v' => "x{$token}y" ), null, '', false ) );
 	}
 
+	public function test_a_large_verbatim_span_decodes_and_leaves_the_others_decodable(): void {
+		// The token pattern once repeated a group, and PCRE spent stack per repetition: from about
+		// 24,500 characters of content the decode failed and EVERY span stayed encoded, small ones
+		// included. 100,000 is past both the JIT stack and the interpreter's recursion limit.
+		$big = str_repeat( 'z', 100000 );
+		foreach ( array( true, false ) as $post_process ) {
+			$out = $this->pipeline( array() )->render( "Small /!{keep}!/ and big /!{$big}!/ end.", array(), null, '', $post_process );
+			$this->assertSame( "Small {keep} and big {$big} end.", $out );
+		}
+		// A token whose digits do not pair up is no token, and stays as it is.
+		$odd = "a\u{F0000}\u{F1000}\u{F0001}b";
+		$this->assertSame( $odd, Parser::decode_verbatim( $odd ) );
+	}
+
 	public function test_validation_after_many_diagnostics_stays_linear(): void {
 		$started = microtime( true );
 		$result  = ( new \Spintax\Core\Engine\Validator() )->validate( '/#x#/' . str_repeat( '}', 50000 ) );
