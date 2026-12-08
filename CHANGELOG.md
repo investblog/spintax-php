@@ -6,6 +6,23 @@ All notable changes to `spintax/core` are documented here. This project adheres 
 Versions are published to Packagist from git tags — `composer.json` deliberately carries
 no `version` field, so a release is cut by tagging (`v0.2.0`), not by editing the manifest.
 
+## 0.14.1 — 2026-12-08
+
+**The capital after a block tag no longer depends on which PCRE2 PHP links.** No change to
+`@spintax/core`, which already behaved this way.
+
+### Fixed
+
+The capitaliser after a block tag (`<p>`, `<li>`, `<td>` …) is written `/ui`, the `i` for
+the tag name. PCRE2 10.45 made a caseless `\p{Ll}` match every cased letter, as Perl does, so
+on a PHP linked against PCRE2 10.45 or later a titlecase digraph after the tag was upper-cased:
+`<p>ǅivot</p>` rendered as `<p>Ǆivot</p>`. The letter class is now pinned case-sensitive,
+`(?-i:\p{Ll})`, and the output is `<p>ǅivot</p>` on every PCRE2. Only the 31 titlecase letters
+were affected — the digraphs ǅ ǈ ǋ ǲ and 27 Greek capitals with prosgegrammeni such as ᾈ; an
+upper-case letter upper-cases to itself. Found when the corpus job
+went red on a runner whose PHP 8.2 had moved to a newer PCRE2; reproduced on PHP 8.4.28 with
+PCRE2 10.46 and checked on PCRE2 10.40 (corpus 479 green on both, PHPUnit 608).
+
 ## 0.14.0 — 2026-10-19
 
 **A verbatim span, `/! … !/` (investblog/spintax-js#92).** Matches `@spintax/core` 0.14.0. Minor, because
